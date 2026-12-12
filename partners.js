@@ -24,7 +24,7 @@
     const input = document.createElement('textarea');
     input.value = shareUrl;
     input.setAttribute('readonly', '');
-    input.setAttribute('aria-label', '공유할 이벤트 모음 주소');
+    input.setAttribute('aria-label', '공유할 필독 공지 주소');
     input.style.cssText = 'position:fixed;top:0;left:-9999px;font-size:16px';
     document.body.appendChild(input);
     input.select();
@@ -45,14 +45,18 @@
     try {
       if (navigator.share) {
         try {
-          await navigator.share({ title: '미클캠 파트너 이벤트', text: '파트너 이벤트 4곳을 한눈에 확인하고 참여해 주세요.', url: shareUrl });
+          await navigator.share({
+            title: '미클캠 사이트 필독 공지',
+            text: '사이트 배치와 행사 일정, 파트너사 이벤트를 확인해 주세요.',
+            url: shareUrl
+          });
           return;
         } catch (error) {
           if (error.name === 'AbortError') return;
         }
       }
       await copyLink();
-      announce('이벤트 모음 링크를 복사했어요.');
+      announce('필독 공지 링크를 복사했어요.');
     } catch (_) {
       announce('공유가 어려우면 브라우저 주소창의 링크를 복사해 주세요.');
     } finally {
