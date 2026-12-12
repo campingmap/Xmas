@@ -146,8 +146,16 @@
   margin-bottom: 22px;
 }
 
-.inquiry p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--muted);
+.inquiry .notice-section-title {
+  word-break: keep-all;
+}
+
+.inquiry .notice-links a {
+  color: #382b13;
+  border-color: #e2cc7f;
+  background: #fff4cc;
+}
+
+.inquiry .notice-links a:hover {
+  border-color: #a48433;
 }
