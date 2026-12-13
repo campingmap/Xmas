@@ -3,7 +3,7 @@
   "source": "https://cafe.naver.com/hocamp/5169",
   "updatedAt": "2026-12-13T10:26:01.177Z",
   "eventCount": 10,
-  "unmatched": 11,
+  "unmatched": 2,
   "groups": [
     {
       "group": 1,
@@ -24,10 +24,10 @@
     {
       "group": 3,
       "assigned": 9,
-      "participated": 3,
-      "eventParticipations": 13,
-      "all": 13,
-      "photos": 13
+      "participated": 4,
+      "eventParticipations": 19,
+      "all": 25,
+      "photos": 25
     },
     {
       "group": 4,
@@ -40,10 +40,10 @@
     {
       "group": 5,
       "assigned": 11,
-      "participated": 7,
-      "eventParticipations": 45,
-      "all": 62,
-      "photos": 62
+      "participated": 9,
+      "eventParticipations": 57,
+      "all": 81,
+      "photos": 81
     },
     {
       "group": 6,

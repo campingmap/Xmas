@@ -3,7 +3,8 @@ const $=id=>document.getElementById(id), isExtension=location.protocol==='chrome
 let data={version:1,posts:[]},busy=false;
 let sharedPeople = null;
 let latestShared = null;
-const SHARED_CACHE = 'hocamp-shared-v1';
+const SHARED_CACHE = 'hocamp-shared-v2';
+const excludedSharedNicknames = new Set(['호이대전', '쭈리대전']);
 const status=message=>{$('progress').textContent=message;};
 const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));}catch{status('브라우저 저장 공간이 부족합니다. JSON 파일로 저장해 주세요.');}}
@@ -173,6 +174,7 @@ function applyShared(snapshot) {
     throw Error('공유 집계 형식을 확인할 수 없습니다.');
   }
   if (latestShared && Date.parse(latestShared.updatedAt) > Date.parse(snapshot.updatedAt)) snapshot = latestShared;
+  const excluded = snapshot.people.filter(({nickname}) => excludedSharedNicknames.has(nickname.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '')));
   const posts = snapshot.posts.map(post => ({
     url: CampCore.normalizeLink(`https://cafe.naver.com/hocamp/${post.articleId}`),
     id: post.articleId,
@@ -180,10 +182,10 @@ function applyShared(snapshot) {
     status: 'complete',
     note: '',
     collectedAt: post.checkedAt,
-    total: post.total,
-    photo: post.photo
+    total: post.total - excluded.reduce((sum, person) => sum + (person.counts[post.articleId]?.total || 0), 0),
+    photo: post.photo - excluded.reduce((sum, person) => sum + (person.counts[post.articleId]?.photo || 0), 0)
   }));
-  sharedPeople = snapshot.people.map(person => {
+  sharedPeople = snapshot.people.filter(person => !excluded.includes(person)).map(person => {
     const row = {nickname: person.nickname, all: 0, total: 0, allByPost: {}, byPost: {}};
     for (const post of posts) {
       const counts = person.counts[post.id];
