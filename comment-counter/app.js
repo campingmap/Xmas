@@ -212,8 +212,12 @@ let requestKey = '';
 let watchTimer;
 let watchUntil = 0;
 
-async function operatorFetch(path, key) {
+async function operatorFetch(path, key, body) {
   const request = key ? {method:'POST', headers:{Authorization:`Bearer ${key}`}} : {cache:'no-store'};
+  if (body) {
+    request.headers['Content-Type']='application/json';
+    request.body=JSON.stringify(body);
+  }
   const response = await fetch(operatorOrigin + path, {...request, signal:AbortSignal.timeout(10000)});
   const payload = await response.json().catch(()=>null);
   if (!response.ok || !payload) throw Error(payload?.error || '운영 PC 수집 서버에 연결할 수 없습니다.');
@@ -279,6 +283,50 @@ async function requestComments(event) {
   }
 }
 
+let aliasDirectory;
+function selectedAlias() {
+  const nickname = $('aliasName').value.trim();
+  const person = aliasDirectory?.people.find(entry=>entry.nickname === nickname);
+  $('aliasSlot').value = person?.manual ? (person.slot || 'unassigned') : 'default';
+  const team = aliasDirectory?.slots.find(entry=>entry.slot === person?.slot);
+  $('aliasStatus').textContent = team ? `현재 ${team.group}조 · ${team.slot} · ${team.nickname}` :
+    (nickname ? '현재 연결된 팀이 없습니다.' : '연결할 닉네임을 입력하세요.');
+}
+
+async function loadAliasOptions() {
+  const input = $('operatorKey').value.trim();
+  if (input) requestKey = input;
+  if (!requestKey) throw Error('웹 운영 키를 먼저 입력해 주세요.');
+  aliasDirectory = await operatorFetch('/mapping',requestKey);
+  $('operatorKey').value = '';
+  $('operatorKey').required = false;
+  const choices = [new Option('기본 연결 사용','default'),new Option('조에 배정하지 않기','unassigned')];
+  for (const {group,slot,nickname} of aliasDirectory.slots) choices.push(new Option(`${group}조 · ${slot} · ${nickname}`,slot));
+  $('aliasSlot').replaceChildren(...choices);
+  $('aliasPeople').replaceChildren(...aliasDirectory.people.map(({nickname})=>new Option(nickname,nickname)));
+  $('aliasForm').hidden = false;
+  selectedAlias();
+}
+
+async function saveAlias(event) {
+  event.preventDefault();
+  const nickname = $('aliasName').value.trim();
+  const choice = $('aliasSlot').value;
+  $('saveAlias').disabled = true;
+  try {
+    const action = choice==='default' ? 'reset' : 'set';
+    const slot = choice==='unassigned' ? null : choice;
+    const payload = await operatorFetch('/mapping',requestKey,{action,nickname,slot});
+    await updateFromOperator(payload);
+    await loadAliasOptions();
+    $('aliasStatus').textContent = `${nickname} 연결을 저장하고 조별 집계를 갱신했습니다.`;
+  } catch (error) {
+    $('aliasStatus').textContent = error.message;
+  } finally {
+    $('saveAlias').disabled = false;
+  }
+}
+
 async function refreshShared() {
   const button = $('reloadShared');
   button.disabled = true;
@@ -336,5 +384,11 @@ if (!isExtension) {
   $('openOperator').onclick = () => { $('operatorDialog').showModal(); };
   $('closeOperator').onclick = () => $('operatorDialog').close();
   $('requestForm').onsubmit = requestComments;
+  $('aliasForm').onsubmit = saveAlias;
+  $('aliasName').oninput = selectedAlias;
+  $('loadAliases').onclick = () => loadAliasOptions().catch(error => { $('aliasStatus').textContent=error.message; });
+  setInterval(() => {
+    if (sharedPeople && !document.hidden && !$('reloadShared').disabled) refreshShared();
+  },60000);
   refreshShared();
 }

@@ -28,3 +28,8 @@
 
 #operatorDialog form{display:grid;gap:10px}
 #operatorStatus{min-height:24px;color:#466553}
+
+#aliasTools{margin:16px 0;border-bottom:1px solid #e7ede8;padding-bottom:14px}
+#aliasTools p{margin:8px 0}
+#aliasForm{margin:12px 0}
+#aliasForm select{width:100%;border:1px solid #dce4de;border-radius:8px;padding:10px;color:inherit;background:white;font:inherit}
