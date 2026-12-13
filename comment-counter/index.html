@@ -9,9 +9,9 @@
 <section class="panel group-report" id="groupReport" hidden>
   <div class="result-head"><div><h2>조별 인증 실적</h2><p id="groupSummary"></p></div><a href="https://cafe.naver.com/hocamp/5169" target="_blank" rel="noopener">조 배치도</a></div>
   <div class="table-wrap" tabindex="0" role="region" aria-label="조별 인증 실적 표">
-    <table><thead><tr><th scope="col">조</th><th scope="col">배정 팀</th><th scope="col">인증 팀</th><th scope="col">팀 참여율</th><th scope="col">전체 댓글</th><th scope="col">포토댓글</th><th scope="col">평균 참가율</th></tr></thead><tbody id="groupRows"></tbody></table>
+    <table><thead><tr><th scope="col">조</th><th scope="col">배정 가족</th><th scope="col">인증 가족</th><th scope="col">가족 참여율</th><th scope="col">전체 댓글</th><th scope="col">포토댓글</th><th scope="col">평균 참가율</th></tr></thead><tbody id="groupRows"></tbody></table>
   </div>
-  <p class="hint">배치표의 사이트별 대표 닉네임을 1팀으로 셉니다. 팀 참여율은 인증한 팀 ÷ 배정 팀, 평균 참가율은 팀별 인증 이벤트 수의 합 ÷ (배정 팀 × 전체 이벤트 수)입니다. 한 팀이 같은 이벤트에 포토댓글을 여러 번 남겨도 참가율에는 1회로 반영합니다.</p>
+  <p class="hint">참가율은 가족 단위로 계산합니다. P1과 P2는 각각 두 가족입니다. 평균 참가율은 가족별로 인증한 이벤트 수를 모두 더한 뒤, 배정 가족 수와 전체 이벤트 수를 곱한 값으로 나눕니다. 같은 가족이 한 이벤트에 포토댓글을 여러 번 남겨도 인증은 1회입니다.</p>
   <p id="groupUnmatched" class="hint"></p>
 </section>
 <div class="workspace"><section class="panel input-panel" id="localPanel"><div class="panel-title"><h2>집계할 게시글</h2><span>NAVER CAFE</span></div><label for="links">게시글 링크 <small>미클캠 이벤트 10개 · 한 줄에 하나씩</small></label><textarea id="links" rows="10" spellcheck="false" placeholder="https://cafe.naver.com/hocamp/5182">https://cafe.naver.com/hocamp/5182
@@ -35,10 +35,10 @@ https://cafe.naver.com/hocamp/5172</textarea><p class="hint">호의로운 캠핑
     <p id="aliasStatus" role="status" aria-live="polite"></p>
     <form id="aliasForm" hidden>
       <label for="aliasName">댓글에 표시된 정확한 닉네임</label><input id="aliasName" list="aliasPeople" required maxlength="100" autocomplete="off"><datalist id="aliasPeople"></datalist>
-      <label for="aliasSlot">배정 팀</label><select id="aliasSlot"></select>
+      <label for="aliasSlot">배정 가족</label><select id="aliasSlot"></select>
       <button id="saveAlias" type="submit">연결 저장</button>
     </form>
   </details>
   <a href="operator-extension.zip" download>운영 PC용 확장 프로그램 받기</a>
 </dialog>
-<dialog id="detail"><div class="result-head"><h2 id="detailTitle"></h2><button id="close">닫기</button></div><div id="detailBody"></div></dialog></main><footer>HOCAMP <span>호의로운 캠핑단 · 댓글 집계</span></footer><script src="groups.js"></script><script src="core.js?v=2"></script><script src="collector.js?v=2"></script><script src="app.js?v=9"></script></body></html>
+<dialog id="detail"><div class="result-head"><h2 id="detailTitle"></h2><button id="close">닫기</button></div><div id="detailBody"></div></dialog></main><footer>HOCAMP <span>호의로운 캠핑단 · 댓글 집계</span></footer><script src="groups.js?v=2"></script><script src="core.js?v=2"></script><script src="collector.js?v=2"></script><script src="app.js?v=10"></script></body></html>

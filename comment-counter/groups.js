@@ -30,7 +30,7 @@
     const participated=result.groups.reduce((n,g)=>n+g.participated,0);
     const events=result.groups.reduce((n,g)=>n+g.eventParticipations,0);
     const checked = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(updatedAt);
-    summary.textContent=`${result.groups.length}개 조 · 배정 ${assigned}팀 · 인증 ${participated}팀 · 전체 평균 ${pct(events,assigned*result.eventCount)} · 집계 ${checked}`;
+    summary.textContent=`${result.groups.length}개 조 · 배정 ${assigned}가족 · 인증 ${participated}가족 · 전체 평균 ${pct(events,assigned*result.eventCount)} · 집계 ${checked}`;
     document.getElementById('groupUnmatched').textContent = result.unmatched ? `배치표와 대조되지 않은 닉네임 ${result.unmatched}명은 조별 집계에서 제외했습니다.` : '';
     panel.hidden=false;
   }

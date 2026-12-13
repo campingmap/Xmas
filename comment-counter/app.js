@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), isExtension=location.protocol==='chrome
 let data={version:1,posts:[]},busy=false;
 let sharedPeople = null;
 let latestShared = null;
-const SHARED_CACHE = 'hocamp-shared-v2';
+const SHARED_CACHE = 'hocamp-shared-v3';
 const excludedSharedNicknames = new Set(['호이대전', '쭈리대전']);
 const status=message=>{$('progress').textContent=message;};
 const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
@@ -290,7 +290,7 @@ function selectedAlias() {
   const person = aliasDirectory?.people.find(entry=>entry.nickname === nickname);
   $('aliasSlot').value = person?.manual ? (person.slot || 'unassigned') : 'default';
   const team = aliasDirectory?.slots.find(entry=>entry.slot === person?.slot);
-  $('aliasStatus').textContent = team ? `현재 ${team.group}조 · ${team.slot} · ${team.nickname}` :
+  $('aliasStatus').textContent = team ? `현재 ${team.group}조 · ${team.site || team.slot} · ${team.nickname}` :
     (nickname ? '현재 연결된 팀이 없습니다.' : '연결할 닉네임을 입력하세요.');
 }
 
@@ -301,7 +301,7 @@ async function loadAliasOptions() {
   mappingKey = adminKey;
   $('aliasKey').value = '';
   const choices = [new Option('기본 연결 사용','default'),new Option('조에 배정하지 않기','unassigned')];
-  for (const {group,slot,nickname} of aliasDirectory.slots) choices.push(new Option(`${group}조 · ${slot} · ${nickname}`,slot));
+  for (const {group,slot,site,nickname} of aliasDirectory.slots) choices.push(new Option(`${group}조 · ${site || slot} · ${nickname}`,slot));
   $('aliasSlot').replaceChildren(...choices);
   $('aliasPeople').replaceChildren(...aliasDirectory.people.map(({nickname})=>new Option(nickname,nickname)));
   $('aliasForm').hidden = false;
