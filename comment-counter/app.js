@@ -208,41 +208,22 @@ function applyShared(snapshot) {
 
 const operatorOrigin = location.hostname === '127.0.0.1' ? 'http://127.0.0.1:8788' :
   'https://hocamp-comment-operator.hoyjjury.workers.dev';
-const BROWSER_REQUEST_KEY = 'miclcamp-operator-collection-key';
-let requestKey = '';
-let browserRequestKey = '';
-try { browserRequestKey = localStorage.getItem(BROWSER_REQUEST_KEY) || ''; } catch {}
+let mappingKey = '';
+let submittingRequest = false;
 let watchTimer;
 let watchUntil = 0;
 
 async function operatorFetch(path, key, body) {
-  const request = key ? {method:'POST', headers:{Authorization:`Bearer ${key}`}} : {cache:'no-store'};
+  const request = path === '/results' ? {cache:'no-store'} : {method:'POST', headers:{}};
+  if (key) request.headers.Authorization = `Bearer ${key}`;
   if (body) {
     request.headers['Content-Type']='application/json';
     request.body=JSON.stringify(body);
   }
   const response = await fetch(operatorOrigin + path, {...request, signal:AbortSignal.timeout(10000)});
   const payload = await response.json().catch(()=>null);
-  if (!response.ok || !payload) {
-    const error = Error(payload?.error || '운영 PC 수집 서버에 연결할 수 없습니다.');
-    error.status = response.status;
-    throw error;
-  }
+  if (!response.ok || !payload) throw Error(payload?.error || '운영 PC 수집 서버에 연결할 수 없습니다.');
   return payload;
-}
-
-function updateOperatorCredentials() {
-  const remembered = Boolean(browserRequestKey);
-  $('operatorKeyLabel').hidden = $('operatorKey').hidden = $('rememberOperatorLabel').hidden = remembered;
-  $('operatorKey').required = !remembered && !requestKey;
-  $('rememberedOperator').hidden = !remembered;
-}
-
-function forgetBrowserRequestKey() {
-  browserRequestKey = '';
-  try { localStorage.removeItem(BROWSER_REQUEST_KEY); } catch {}
-  $('rememberOperator').checked = false;
-  updateOperatorCredentials();
 }
 
 function operatorStatus(payload) {
@@ -256,13 +237,10 @@ function operatorStatus(payload) {
     timeout:'10분 이내에 수집을 끝내지 못했습니다. 운영 PC를 확인하고 다시 요청해 주세요.'
   };
   const running = ['queued','running'].includes(job?.phase);
-  const status = running && !payload.workerOnline ? '운영 PC 응답이 끊겼습니다. 재연결을 기다리는 중입니다.' :
-    job ? text[job.phase] : (payload.workerOnline ? '운영 PC 연결됨' : '운영 PC 오프라인');
+  let status = job ? text[job.phase] : '운영 PC 연결됨';
+  if (!payload.workerOnline) status = running ? '운영 PC 응답이 끊겼습니다. 재연결을 기다리는 중입니다.' : '운영 PC 오프라인';
   $('operatorStatus').textContent = status;
-  $('requestComments').disabled = running;
-  if (running || (job && ['done','partial','failed','timeout'].includes(job.phase))) {
-    $('sharedStatus').textContent += ` · ${status}`;
-  }
+  $('requestComments').disabled = running || submittingRequest;
   return running;
 }
 
@@ -286,41 +264,21 @@ function watchJob() {
   }, 3500);
 }
 
-async function requestComments(event) {
-  event.preventDefault();
+async function requestComments() {
+  submittingRequest = true;
   $('requestComments').disabled = true;
-  const input = $('operatorKey').value.trim();
-  const adminKey = input || requestKey;
-  let usedBrowserKey = Boolean(browserRequestKey);
+  let pending = false;
   try {
-    if (!usedBrowserKey && $('rememberOperator').checked) {
-      const {key} = await operatorFetch('/remember', adminKey);
-      try { localStorage.setItem(BROWSER_REQUEST_KEY, key); } catch {
-        throw Error('브라우저에 저장할 수 없습니다. 기억하기를 해제하면 지금 수집할 수 있습니다.');
-      }
-      browserRequestKey = key;
-      usedBrowserKey = true;
-      requestKey = adminKey;
-      $('operatorKey').value = '';
-      updateOperatorCredentials();
+    pending = await updateFromOperator(await operatorFetch('/request'));
+    if (pending) {
+      watchUntil = Date.now() + 10 * 60 * 1000 + 10000;
+      watchJob();
     }
-    const payload = await operatorFetch('/request', browserRequestKey || adminKey);
-    if (!usedBrowserKey) requestKey = adminKey;
-    $('operatorKey').value = '';
-    updateOperatorCredentials();
-    await updateFromOperator(payload);
-    watchUntil = Date.now() + 10 * 60 * 1000 + 10000;
-    watchJob();
   } catch (error) {
-    if (usedBrowserKey && error.status === 401) {
-      requestKey = '';
-      forgetBrowserRequestKey();
-      $('operatorStatus').textContent = '저장한 수집 권한이 만료됐습니다. 웹 운영 키를 한 번 입력해 주세요.';
-      $('operatorKey').focus();
-    } else {
-      $('operatorStatus').textContent = error.message;
-    }
-    $('requestComments').disabled = false;
+    $('operatorStatus').textContent = error.message;
+  } finally {
+    submittingRequest = false;
+    $('requestComments').disabled = pending;
   }
 }
 
@@ -335,13 +293,11 @@ function selectedAlias() {
 }
 
 async function loadAliasOptions() {
-  const adminKey = $('aliasKey').value.trim() || $('operatorKey').value.trim() || requestKey;
+  const adminKey = $('aliasKey').value.trim() || mappingKey;
   if (!adminKey) throw Error('웹 운영 키를 먼저 입력해 주세요.');
   aliasDirectory = await operatorFetch('/mapping',adminKey);
-  requestKey = adminKey;
+  mappingKey = adminKey;
   $('aliasKey').value = '';
-  $('operatorKey').value = '';
-  updateOperatorCredentials();
   const choices = [new Option('기본 연결 사용','default'),new Option('조에 배정하지 않기','unassigned')];
   for (const {group,slot,nickname} of aliasDirectory.slots) choices.push(new Option(`${group}조 · ${slot} · ${nickname}`,slot));
   $('aliasSlot').replaceChildren(...choices);
@@ -358,7 +314,7 @@ async function saveAlias(event) {
   try {
     const action = choice==='default' ? 'reset' : 'set';
     const slot = choice==='unassigned' ? null : choice;
-    const payload = await operatorFetch('/mapping',requestKey,{action,nickname,slot});
+    const payload = await operatorFetch('/mapping',mappingKey,{action,nickname,slot});
     await updateFromOperator(payload);
     await loadAliasOptions();
     $('aliasStatus').textContent = `${nickname} 연결을 저장하고 조별 집계를 갱신했습니다.`;
@@ -419,21 +375,14 @@ if (!isExtension) {
   $('tableHint').textContent = '전체 댓글과 포토댓글을 전환해 게시글별 건수를 확인할 수 있어요.';
   $('empty').textContent = '공유 집계를 불러오는 중입니다.';
   try {
+    localStorage.removeItem('miclcamp-operator-collection-key');
     const cached = localStorage.getItem(SHARED_CACHE);
     if (cached) applyShared(JSON.parse(cached));
   } catch {};
   $('reloadShared').onclick = refreshShared;
   $('openOperator').onclick = () => { $('operatorDialog').showModal(); };
   $('closeOperator').onclick = () => $('operatorDialog').close();
-  $('forgetOperator').onclick = () => {
-    requestKey = '';
-    $('aliasForm').hidden = true;
-    forgetBrowserRequestKey();
-    $('operatorStatus').textContent = '이 브라우저에서 저장한 수집 권한을 지웠습니다.';
-    $('operatorKey').focus();
-  };
-  updateOperatorCredentials();
-  $('requestForm').onsubmit = requestComments;
+  $('requestComments').onclick = requestComments;
   $('aliasForm').onsubmit = saveAlias;
   $('aliasName').oninput = selectedAlias;
   $('loadAliases').onclick = () => loadAliasOptions().catch(error => { $('aliasStatus').textContent=error.message; });
