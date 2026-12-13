@@ -1,0 +1,7 @@
+.group-report{margin-bottom:20px}
+.group-report .table-wrap{margin-top:16px}
+.group-report .result-head>a{white-space:nowrap;font-size:14px}
+.group-report tbody th{background:#fff;color:#18352c;font-weight:650}
+.group-report td:last-child{font-weight:700;color:#23573f}
+.group-report .hint{margin:12px 0 0}
+.group-report .hint:empty{display:none}
