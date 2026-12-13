@@ -1,0 +1,149 @@
+'use strict';
+const $=id=>document.getElementById(id), isExtension=location.protocol==='chrome-extension:', STORAGE='hocamp-photo-v1';
+let data={version:1,posts:[]},busy=false;
+const status=message=>{$('progress').textContent=message;};
+const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
+function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));}catch{status('브라우저 저장 공간이 부족합니다. JSON 파일로 저장해 주세요.');}}
+function postCount(counts, post, unknown = '?') {
+  return counts[post.url] ?? (post.status === 'complete' ? 0 : unknown);
+}
+
+function render() {
+  const people = CampCore.aggregate(data.posts);
+  const photoView = document.querySelector('input[name="comment-view"]:checked').value === 'photo';
+  const query = $('search').value.trim().toLocaleLowerCase();
+  const visible = people.filter(person =>
+    (!photoView || person.total > 0) && person.nickname.toLocaleLowerCase().includes(query)
+  );
+  if (!photoView) {
+    visible.sort((a, b) => b.all - a.all || a.nickname.localeCompare(b.nickname, 'ko'));
+  }
+
+  const setCount = (id, count, unit) => {
+    $(id).replaceChildren(document.createTextNode(count.toLocaleString('ko-KR')), node('small', unit));
+  };
+  setCount('commentCount', people.reduce((sum, person) => sum + person.all, 0), '개');
+  setCount('photoCount', people.reduce((sum, person) => sum + person.total, 0), '개');
+  setCount('peopleCount', people.length, '명');
+  setCount('postCount', data.posts.filter(post => post.status === 'complete').length, '개 글');
+
+  const head = node('tr');
+  const totals = photoView ? ['포토댓글', '전체 댓글'] : ['전체 댓글', '포토댓글'];
+  for (const title of ['닉네임', ...totals]) {
+    const cell = node('th', title);
+    cell.scope = 'col';
+    head.append(cell);
+  }
+  for (const [index, post] of data.posts.entries()) {
+    const cell = node('th', `게시글 ${index + 1}`);
+    cell.scope = 'col';
+    cell.title = post.title || post.url;
+    head.append(cell);
+  }
+  $('thead').replaceChildren(head);
+  const rows = document.createDocumentFragment();
+  for (const person of visible) {
+    const row = node('tr');
+    const name = node('td');
+    const button = node('button', person.nickname, 'nick');
+    button.onclick = () => showDetail(person, photoView);
+    name.append(button);
+    const counts = photoView ? [person.total, person.all] : [person.all, person.total];
+    row.append(name, node('td', String(counts[0]), 'count'), node('td', String(counts[1])));
+    for (const post of data.posts) {
+      row.append(node('td', String(postCount(photoView ? person.byPost : person.allByPost, post))));
+    }
+    rows.append(row);
+  }
+  $('tbody').replaceChildren(rows);
+
+  $('empty').hidden = visible.length > 0;
+  const emptyTitle = data.posts.length ? '조건에 맞는 참여자가 없어요' : '집계 결과가 없습니다';
+  const emptyHint = data.posts.length ? '검색 조건과 게시글 수집 상태를 확인해 주세요.' :
+    isExtension ? '게시글 링크를 입력하고 집계를 시작해 보세요.' : 'PC에서 저장한 JSON 파일을 불러오세요.';
+  $('empty').replaceChildren(node('b', emptyTitle), document.createTextNode(emptyHint));
+
+  $('posts').replaceChildren();
+  data.posts.forEach((post, index) => {
+    const card = node('div', undefined, 'post ' + post.status);
+    const link = node('a', `게시글 ${index + 1} · ${post.title || post.url}`);
+    link.href = post.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const labels = {complete: '완료', partial: '일부 수집', error: '수집 실패'};
+    const photos = post.comments.filter(comment => comment.photo).length;
+    card.append(link, node('small', `전체 ${post.comments.length}개 · 포토 ${photos}개 · ${labels[post.status]}`));
+    if (post.note) card.append(node('small', post.note));
+    if (post.collectedAt) card.append(node('small', new Date(post.collectedAt).toLocaleString('ko-KR')));
+    $('posts').append(card);
+  });
+  for (const id of ['collect', 'clear', 'import', 'importButton']) $(id).disabled = busy;
+}
+
+function showDetail(person, photoView) {
+  $('detailTitle').textContent = person.nickname;
+  const content = $('detailBody');
+  content.replaceChildren(node('p', `전체 ${person.all}개 · 포토 ${person.total}개`));
+  const items = photoView ? person.items.filter(comment => comment.photo) : person.items;
+  for (const comment of items) {
+    const row = node('div', undefined, 'detail-row');
+    const link = node('a', comment.title || comment.url);
+    link.href = comment.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const type = `${comment.photo ? '사진' : '일반'} ${comment.reply ? '답글' : '댓글'}`;
+    row.append(link, node('div', [type, comment.date].filter(Boolean).join(' · ')), node('small', `댓글 ID ${comment.id}`));
+    content.append(row);
+  }
+  $('detail').showModal();
+}
+function download(name,text,type){const url=URL.createObjectURL(new Blob([text],{type})),a=node('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function csvCell(v){let s=String(v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
+async function collect(){
+ if(busy)return;
+ if(!isExtension){$('setup').open=true;status('자동 수집은 크롬 확장 프로그램에서 실행해 주세요. 아래 설치 안내를 확인하거나 수집한 JSON을 불러오세요.');$('setup').scrollIntoView({behavior:'smooth',block:'center'});return;}
+ let links;try{const lines=$('links').value.split(/\n/).map(s=>s.trim()).filter(Boolean);if(!lines.length)throw Error('게시글 링크를 입력해 주세요.');links=[...new Set(lines.map(CampCore.normalizeLink))];if(links.length>100)throw Error('한 번에 최대 100개까지 집계할 수 있습니다.');}catch(e){status(e.message);return;}
+ busy=true;data={version:1,posts:[]};render();
+ try{for(let i=0;i<links.length;i++){const url=links[i],articleId=url.split('/').pop();status(`${i+1}/${links.length} 게시글 수집 중… 집계 화면을 닫지 마세요.`);let tab;
+  try{tab=await chrome.tabs.create({url:`https://cafe.naver.com/ca-fe/cafes/30946666/articles/${articleId}`,active:false});for(let t=0;t<80;t++){const state=await chrome.tabs.get(tab.id);if(state.status==='complete')break;await new Promise(r=>setTimeout(r,250));}
+   const results=await chrome.scripting.executeScript({target:{tabId:tab.id},func:collectArticleDOM});const result=results[0]?.result;if(!result)throw Error('수집 결과가 없습니다.');data.posts.push({url,...result});
+  }catch(e){data.posts.push({url,title:url,status:'error',note:e.message||'게시글을 열지 못했습니다.',comments:[],collectedAt:new Date().toISOString()});}finally{if(tab)await chrome.tabs.remove(tab.id).catch(()=>{});}
+  persist();render();await new Promise(r=>setTimeout(r,600));
+ }status(`집계 종료 · 완료 ${data.posts.filter(p=>p.status==='complete').length}개, 일부 수집 ${data.posts.filter(p=>p.status==='partial').length}개, 실패 ${data.posts.filter(p=>p.status==='error').length}개`);
+ }finally{busy=false;render();}
+}
+$('collect').onclick = collect;
+$('search').oninput = render;
+for (const input of document.querySelectorAll('input[name="comment-view"]')) input.onchange = render;
+$('close').onclick = () => $('detail').close();
+$('openImport').onclick = $('importButton').onclick = () => $('import').click();
+$('csv').onclick = () => {
+  if (!data.posts.length) {
+    status('먼저 댓글을 수집하거나 집계 결과를 불러와 주세요.');
+    return;
+  }
+  const titles = data.posts.flatMap(post => [`${post.title} (전체)`, `${post.title} (포토)`]);
+  const people = CampCore.aggregate(data.posts);
+  people.sort((a, b) => b.all - a.all || a.nickname.localeCompare(b.nickname, 'ko'));
+  const rows = [['닉네임', '전체 댓글 합계', '포토댓글 합계', ...titles]];
+  for (const person of people) {
+    const counts = data.posts.flatMap(post => [
+      postCount(person.allByPost, post, '미확인'), postCount(person.byPost, post, '미확인')
+    ]);
+    rows.push([person.nickname, person.all, person.total, ...counts]);
+  }
+  rows.push([], ['게시글', '수집 상태', '안내'], ...data.posts.map(post => [post.url, post.status, post.note]));
+  download('호캠프-댓글집계.csv', '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+};
+$('save').onclick=()=>download('호캠프-포토댓글.json',JSON.stringify(data,null,2),'application/json');
+$('import').onchange=async e=>{if(busy)return;try{const file=e.target.files[0];if(!file)return;if(file.size>20000000)throw Error('20MB 이하 파일을 선택해 주세요.');data=CampCore.validateData(JSON.parse(await file.text()));const unique=new Map(data.posts.map(p=>[p.url,p]));data.posts=[...unique.values()];persist();render();status('집계 결과를 불러왔습니다.');document.querySelector('.results').scrollIntoView({block:'start'});}catch(error){status(error.message);}finally{e.target.value='';}};
+$('clear').onclick=()=>{if(busy)return;data={version:1,posts:[]};persist();render();status('저장된 집계 결과를 비웠습니다.');};
+try{const saved=localStorage.getItem(STORAGE);if(saved)data=CampCore.validateData(JSON.parse(saved));}catch{status('저장된 데이터를 읽지 못했습니다. 다시 집계해 주세요.');}
+if (isExtension) {
+  $('mode').textContent = '크롬 확장 프로그램';
+  $('setup').hidden = true;
+  $('webImport').hidden = true;
+  $('collect').hidden = false;
+  status('네이버에 로그인한 크롬에서 바로 집계할 수 있어요.');
+}
+render();
