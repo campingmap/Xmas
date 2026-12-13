@@ -29,14 +29,17 @@ https://cafe.naver.com/hocamp/5172</textarea><p class="hint">호의로운 캠핑
   <div class="result-head"><h2 id="operatorTitle">운영자 댓글 수집</h2><button type="button" id="closeOperator">닫기</button></div>
   <p id="operatorStatus" role="status" aria-live="polite"></p>
   <form id="requestForm">
-    <label for="operatorKey">웹 운영 키</label>
+    <label id="operatorKeyLabel" for="operatorKey">웹 운영 키</label>
     <input id="operatorKey" type="password" autocomplete="off" required>
+    <label id="rememberOperatorLabel" class="check"><input id="rememberOperator" type="checkbox">이 브라우저에서 수집 권한 기억하기</label>
     <button id="requestComments" class="primary" type="submit">지금 수집</button>
   </form>
+  <p id="rememberedOperator" class="hint" hidden>이 브라우저에서 키 입력 없이 수집할 수 있습니다. <button id="forgetOperator" type="button">저장한 권한 지우기</button></p>
   <p class="hint">운영 PC가 연결돼 있으면 약 15분 간격으로 자동 수집합니다. 지금 수집을 누르면 운영 PC에 즉시 요청을 보냅니다. 요청은 최대 10분 동안 처리합니다.</p>
   <details id="aliasTools">
     <summary>조별 닉네임 연결 관리</summary>
     <p>배우자 닉네임은 같은 사이트에 연결하세요. 서로 다른 사람은 각자 배정된 사이트에 연결할 수 있습니다.</p>
+    <label for="aliasKey">웹 운영 키</label><input id="aliasKey" type="password" autocomplete="off">
     <button id="loadAliases" type="button">배정 명단 열기</button>
     <p id="aliasStatus" role="status" aria-live="polite"></p>
     <form id="aliasForm" hidden>
@@ -47,4 +50,4 @@ https://cafe.naver.com/hocamp/5172</textarea><p class="hint">호의로운 캠핑
   </details>
   <a href="operator-extension.zip" download>운영 PC용 확장 프로그램 받기</a>
 </dialog>
-<dialog id="detail"><div class="result-head"><h2 id="detailTitle"></h2><button id="close">닫기</button></div><div id="detailBody"></div></dialog></main><footer>HOCAMP <span>호의로운 캠핑단 · 댓글 집계</span></footer><script src="groups.js"></script><script src="core.js?v=2"></script><script src="collector.js?v=2"></script><script src="app.js?v=6"></script></body></html>
+<dialog id="detail"><div class="result-head"><h2 id="detailTitle"></h2><button id="close">닫기</button></div><div id="detailBody"></div></dialog></main><footer>HOCAMP <span>호의로운 캠핑단 · 댓글 집계</span></footer><script src="groups.js"></script><script src="core.js?v=2"></script><script src="collector.js?v=2"></script><script src="app.js?v=7"></script></body></html>
