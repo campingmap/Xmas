@@ -16,3 +16,12 @@
 #progress{min-height:0}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar input:not([type=checkbox],[type=radio]){max-width:none}.workspace .results{grid-row:1}.workspace:has(#webImport[hidden]) .results{grid-row:auto}.file-actions .quiet{margin-left:0}}
 @media(max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}.workspace>section{min-width:0}}
+
+.shared-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.shared-toolbar p{margin:8px 0 0;font-size:14px;color:#5d7565}
+.shared-toolbar button{width:auto;flex-shrink:0}
+.shared-mode .workspace{grid-template-columns:minmax(0,1fr)}
+.shared-mode .empty{min-height:120px}
+@media(max-width:600px){.shared-toolbar{align-items:stretch;flex-direction:column;gap:12px}}
+
+.shared-actions{display:flex;gap:8px;flex-wrap:wrap}

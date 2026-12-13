@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), isExtension=location.protocol==='chrome-extension:', STORAGE='hocamp-photo-v1';
 let data={version:1,posts:[]},busy=false;
+let sharedPeople = null;
 const status=message=>{$('progress').textContent=message;};
 const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));}catch{status('브라우저 저장 공간이 부족합니다. JSON 파일로 저장해 주세요.');}}
@@ -9,7 +10,7 @@ function postCount(counts, post, unknown = '?') {
 }
 
 function render() {
-  const people = CampCore.aggregate(data.posts);
+  const people = sharedPeople || CampCore.aggregate(data.posts);
   const photoView = document.querySelector('input[name="comment-view"]:checked').value === 'photo';
   const query = $('search').value.trim().toLocaleLowerCase();
   const visible = people.filter(person =>
@@ -45,9 +46,13 @@ function render() {
   for (const person of visible) {
     const row = node('tr');
     const name = node('td');
-    const button = node('button', person.nickname, 'nick');
-    button.onclick = () => showDetail(person, photoView);
-    name.append(button);
+    if (sharedPeople) {
+      name.textContent = person.nickname;
+    } else {
+      const button = node('button', person.nickname, 'nick');
+      button.onclick = () => showDetail(person, photoView);
+      name.append(button);
+    }
     const counts = photoView ? [person.total, person.all] : [person.all, person.total];
     row.append(name, node('td', String(counts[0]), 'count'), node('td', String(counts[1])));
     for (const post of data.posts) {
@@ -71,8 +76,9 @@ function render() {
     link.target = '_blank';
     link.rel = 'noopener';
     const labels = {complete: '완료', partial: '일부 수집', error: '수집 실패'};
-    const photos = post.comments.filter(comment => comment.photo).length;
-    card.append(link, node('small', `전체 ${post.comments.length}개 · 포토 ${photos}개 · ${labels[post.status]}`));
+    const total = sharedPeople ? post.total : post.comments.length;
+    const photos = sharedPeople ? post.photo : post.comments.filter(comment => comment.photo).length;
+    card.append(link, node('small', `전체 ${total}개 · 포토 ${photos}개 · ${labels[post.status]}`));
     if (post.note) card.append(node('small', post.note));
     if (post.collectedAt) card.append(node('small', new Date(post.collectedAt).toLocaleString('ko-KR')));
     $('posts').append(card);
@@ -116,14 +122,14 @@ $('collect').onclick = collect;
 $('search').oninput = render;
 for (const input of document.querySelectorAll('input[name="comment-view"]')) input.onchange = render;
 $('close').onclick = () => $('detail').close();
-$('openImport').onclick = $('importButton').onclick = () => $('import').click();
+$('openImport').onclick = $('openSaved').onclick = $('importButton').onclick = () => $('import').click();
 $('csv').onclick = () => {
   if (!data.posts.length) {
-    status('먼저 댓글을 수집하거나 집계 결과를 불러와 주세요.');
+    (sharedPeople ? $('sharedStatus') : $('progress')).textContent = '아직 저장할 결과가 없습니다.';
     return;
   }
   const titles = data.posts.flatMap(post => [`${post.title} (전체)`, `${post.title} (포토)`]);
-  const people = CampCore.aggregate(data.posts);
+  const people = [...(sharedPeople || CampCore.aggregate(data.posts))];
   people.sort((a, b) => b.all - a.all || a.nickname.localeCompare(b.nickname, 'ko'));
   const rows = [['닉네임', '전체 댓글 합계', '포토댓글 합계', ...titles]];
   for (const person of people) {
@@ -136,7 +142,7 @@ $('csv').onclick = () => {
   download('호캠프-댓글집계.csv', '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
 };
 $('save').onclick=()=>download('호캠프-포토댓글.json',JSON.stringify(data,null,2),'application/json');
-$('import').onchange=async e=>{if(busy)return;try{const file=e.target.files[0];if(!file)return;if(file.size>20000000)throw Error('20MB 이하 파일을 선택해 주세요.');data=CampCore.validateData(JSON.parse(await file.text()));const unique=new Map(data.posts.map(p=>[p.url,p]));data.posts=[...unique.values()];persist();render();status('집계 결과를 불러왔습니다.');document.querySelector('.results').scrollIntoView({block:'start'});}catch(error){status(error.message);}finally{e.target.value='';}};
+$('import').onchange=async e=>{if(busy)return;try{const file=e.target.files[0];if(!file)return;if(file.size>20000000)throw Error('20MB 이하 파일을 선택해 주세요.');data=CampCore.validateData(JSON.parse(await file.text()));sharedPeople=null;if(!isExtension)$('sharedStatus').textContent='이 기기에서 연 JSON 파일을 보고 있습니다.';const unique=new Map(data.posts.map(p=>[p.url,p]));data.posts=[...unique.values()];persist();render();status('집계 결과를 불러왔습니다.');document.querySelector('.results').scrollIntoView({block:'start'});}catch(error){status(error.message);}finally{e.target.value='';}};
 $('clear').onclick=()=>{if(busy)return;data={version:1,posts:[]};persist();render();status('저장된 집계 결과를 비웠습니다.');};
 try{const saved=localStorage.getItem(STORAGE);if(saved)data=CampCore.validateData(JSON.parse(saved));}catch{status('저장된 데이터를 읽지 못했습니다. 다시 집계해 주세요.');}
 if (isExtension) {
@@ -147,3 +153,79 @@ if (isExtension) {
   status('네이버에 로그인한 크롬에서 바로 집계할 수 있어요.');
 }
 render();
+
+
+function applyShared(snapshot) {
+  if (snapshot?.version !== 1 || !Array.isArray(snapshot.posts) || !Array.isArray(snapshot.people)) {
+    throw Error('공유 집계 형식을 확인할 수 없습니다.');
+  }
+  const posts = snapshot.posts.map(post => ({
+    url: CampCore.normalizeLink(`https://cafe.naver.com/hocamp/${post.articleId}`),
+    id: post.articleId,
+    title: post.title,
+    status: 'complete',
+    note: '',
+    collectedAt: post.checkedAt,
+    total: post.total,
+    photo: post.photo
+  }));
+  sharedPeople = snapshot.people.map(person => {
+    const row = {nickname: person.nickname, all: 0, total: 0, allByPost: {}, byPost: {}};
+    for (const post of posts) {
+      const counts = person.counts[post.id];
+      if (!counts) continue;
+      row.all += counts.total;
+      row.total += counts.photo;
+      row.allByPost[post.url] = counts.total;
+      row.byPost[post.url] = counts.photo;
+    }
+    return row;
+  }).sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname, 'ko'));
+  data = {version: 1, posts};
+  render();
+  const checked = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short'
+  }).format(new Date(snapshot.updatedAt));
+  $('sharedStatus').textContent = `저장된 집계 ${checked} · 게시글 ${snapshot.checkedCount}/${posts.length}개 확인`;
+}
+
+async function refreshShared() {
+  const button = $('reloadShared');
+  button.disabled = true;
+  try {
+    const liveSource = 'https://raw.githubusercontent.com/campingmap/Xmas/main/comment-counter/shared-results.json';
+    const baseSource = new URL('shared-results.json', location.href);
+    const liveURL = new URL(liveSource);
+    liveURL.searchParams.set('v', String(Math.floor(Date.now() / 60000)));
+    const response = await fetch(location.hostname === 'campingmap.github.io' ? liveURL : baseSource,
+      {cache: 'no-store', signal: AbortSignal.timeout(12000)});
+    if (!response.ok) throw Error('공유 집계를 가져올 수 없습니다.');
+    applyShared(await response.json());
+  } catch {
+    if (!sharedPeople) {
+      try {
+        const fallback = await fetch('shared-results.json', {signal: AbortSignal.timeout(6000)});
+        if (!fallback.ok) throw Error('공유 집계 없음');
+        applyShared(await fallback.json());
+        $('sharedStatus').textContent += ' · 배포 시점에 저장된 결과';
+        return;
+      } catch {
+        $('sharedStatus').textContent = '공유 결과를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      }
+    } else {
+      $('sharedStatus').textContent = '새로고침에 실패했습니다. 이전에 불러온 결과를 표시합니다.';
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+if (!isExtension) {
+  document.body.classList.add('shared-mode');
+  $('sharedToolbar').hidden = false;
+  for (const id of ['localPanel', 'localFiles', 'localPrivacy']) $(id).hidden = true;
+  $('tableHint').textContent = '전체 댓글과 포토댓글을 전환해 게시글별 건수를 확인할 수 있어요.';
+  $('empty').textContent = '공유 집계를 불러오는 중입니다.';
+  $('reloadShared').onclick = refreshShared;
+  refreshShared();
+}
