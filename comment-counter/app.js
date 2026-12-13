@@ -5,6 +5,15 @@ let sharedPeople = null;
 const status=message=>{$('progress').textContent=message;};
 const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));}catch{status('브라우저 저장 공간이 부족합니다. JSON 파일로 저장해 주세요.');}}
+const eventBrands = new Map([
+  ['5182', '아이앤유 키즈풀'], ['5181', '쎄마비'], ['5180', '캠핑본'], ['5179', '꾸버스'],
+  ['5178', '알마센'], ['5176', '아민푸드'], ['5175', '배꼽한상 & 배꼽푸드'],
+  ['5174', '소스마녀'], ['5173', '조선미담'], ['5172', '올따옴']
+]);
+function postLabel(post) {
+  return eventBrands.get(post.url.split('/').at(-1)) || post.title || post.url;
+}
+
 function postCount(counts, post, unknown = '?') {
   return counts[post.url] ?? (post.status === 'complete' ? 0 : unknown);
 }
@@ -35,8 +44,8 @@ function render() {
     cell.scope = 'col';
     head.append(cell);
   }
-  for (const [index, post] of data.posts.entries()) {
-    const cell = node('th', `게시글 ${index + 1}`);
+  for (const post of data.posts) {
+    const cell = node('th', postLabel(post));
     cell.scope = 'col';
     cell.title = post.title || post.url;
     head.append(cell);
@@ -69,10 +78,11 @@ function render() {
   $('empty').replaceChildren(node('b', emptyTitle), document.createTextNode(emptyHint));
 
   $('posts').replaceChildren();
-  data.posts.forEach((post, index) => {
+  data.posts.forEach(post => {
     const card = node('div', undefined, 'post ' + post.status);
-    const link = node('a', `게시글 ${index + 1} · ${post.title || post.url}`);
+    const link = node('a', postLabel(post));
     link.href = post.url;
+    link.title = post.title || post.url;
     link.target = '_blank';
     link.rel = 'noopener';
     const labels = {complete: '완료', partial: '일부 수집', error: '수집 실패'};
@@ -128,7 +138,7 @@ $('csv').onclick = () => {
     (sharedPeople ? $('sharedStatus') : $('progress')).textContent = '아직 저장할 결과가 없습니다.';
     return;
   }
-  const titles = data.posts.flatMap(post => [`${post.title} (전체)`, `${post.title} (포토)`]);
+  const titles = data.posts.flatMap(post => [`${postLabel(post)} (전체)`, `${postLabel(post)} (포토)`]);
   const people = [...(sharedPeople || CampCore.aggregate(data.posts))];
   people.sort((a, b) => b.all - a.all || a.nickname.localeCompare(b.nickname, 'ko'));
   const rows = [['닉네임', '전체 댓글 합계', '포토댓글 합계', ...titles]];
