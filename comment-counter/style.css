@@ -25,3 +25,6 @@
 @media(max-width:600px){.shared-toolbar{align-items:stretch;flex-direction:column;gap:12px}}
 
 .shared-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+#operatorDialog form{display:grid;gap:10px}
+#operatorStatus{min-height:24px;color:#466553}

@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id), isExtension=location.protocol==='chrome-extension:', STORAGE='hocamp-photo-v1';
 let data={version:1,posts:[]},busy=false;
 let sharedPeople = null;
+let latestShared = null;
+const SHARED_CACHE = 'hocamp-shared-v1';
 const status=message=>{$('progress').textContent=message;};
 const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));}catch{status('브라우저 저장 공간이 부족합니다. JSON 파일로 저장해 주세요.');}}
@@ -166,9 +168,11 @@ render();
 
 
 function applyShared(snapshot) {
-  if (snapshot?.version !== 1 || !Array.isArray(snapshot.posts) || !Array.isArray(snapshot.people)) {
+  if (snapshot?.version !== 1 || !Array.isArray(snapshot.posts) || !Array.isArray(snapshot.people) ||
+    !Number.isFinite(Date.parse(snapshot.updatedAt))) {
     throw Error('공유 집계 형식을 확인할 수 없습니다.');
   }
+  if (latestShared && Date.parse(latestShared.updatedAt) > Date.parse(snapshot.updatedAt)) snapshot = latestShared;
   const posts = snapshot.posts.map(post => ({
     url: CampCore.normalizeLink(`https://cafe.naver.com/hocamp/${post.articleId}`),
     id: post.articleId,
@@ -192,6 +196,9 @@ function applyShared(snapshot) {
     return row;
   }).sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname, 'ko'));
   data = {version: 1, posts};
+  latestShared = snapshot;
+  if (snapshot.groups) dispatchEvent(new CustomEvent('hocamp:group-results',{detail:snapshot.groups}));
+  try {localStorage.setItem(SHARED_CACHE, JSON.stringify(snapshot));} catch {}
   render();
   const checked = new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short'
@@ -199,10 +206,95 @@ function applyShared(snapshot) {
   $('sharedStatus').textContent = `저장된 집계 ${checked} · 게시글 ${snapshot.checkedCount}/${posts.length}개 확인`;
 }
 
+const operatorOrigin = location.hostname === '127.0.0.1' ? 'http://127.0.0.1:8788' :
+  'https://hocamp-comment-operator.hoyjjury.workers.dev';
+let requestKey = '';
+let watchTimer;
+let watchUntil = 0;
+
+async function operatorFetch(path, key) {
+  const request = key ? {method:'POST', headers:{Authorization:`Bearer ${key}`}} : {cache:'no-store'};
+  const response = await fetch(operatorOrigin + path, {...request, signal:AbortSignal.timeout(10000)});
+  const payload = await response.json().catch(()=>null);
+  if (!response.ok || !payload) throw Error(payload?.error || '운영 PC 수집 서버에 연결할 수 없습니다.');
+  return payload;
+}
+
+function operatorStatus(payload) {
+  const job = payload.job;
+  const text = {
+    queued:'요청 접수 · 운영 PC 응답 대기 중',
+    running:`수집 중 · 게시글 ${job?.checked ?? 0}/10개 확인`,
+    done:`수집 완료 · 새 댓글 ${job?.added ?? 0}개 · 새 포토댓글 ${job?.addedPhotos ?? 0}개`,
+    partial:`일부 수집 · 게시글 ${job?.checked ?? 0}/10개 확인 · 새 댓글 ${job?.added ?? 0}개`,
+    failed:'댓글을 확인할 수 없습니다. 운영 PC의 네이버 로그인 상태를 확인해 주세요.',
+    timeout:'10분 이내에 수집을 끝내지 못했습니다. 운영 PC를 확인하고 다시 요청해 주세요.'
+  };
+  const running = ['queued','running'].includes(job?.phase);
+  const status = running && !payload.workerOnline ? '운영 PC 응답이 끊겼습니다. 재연결을 기다리는 중입니다.' :
+    job ? text[job.phase] : (payload.workerOnline ? '운영 PC 연결됨' : '운영 PC 오프라인');
+  $('operatorStatus').textContent = status;
+  $('requestComments').disabled = running;
+  if (running || (job && ['done','partial','failed','timeout'].includes(job.phase))) {
+    $('sharedStatus').textContent += ` · ${status}`;
+  }
+  return running;
+}
+
+async function updateFromOperator(payload) {
+  const data = payload || await operatorFetch('/results');
+  applyShared(data.snapshot);
+  return operatorStatus(data);
+}
+
+function watchJob() {
+  clearTimeout(watchTimer);
+  watchTimer = setTimeout(async () => {
+    try {
+      const pending = await updateFromOperator();
+      if (pending && Date.now() < watchUntil) watchJob();
+    } catch {
+      $('operatorStatus').textContent = '연결을 다시 확인하고 있습니다. 이전 집계를 계속 표시합니다.';
+      if (Date.now() < watchUntil) watchJob();
+      else $('requestComments').disabled = false;
+    }
+  }, 3500);
+}
+
+async function requestComments(event) {
+  event.preventDefault();
+  $('requestComments').disabled = true;
+  try {
+    const input = $('operatorKey').value.trim();
+    if (input) requestKey = input;
+    const payload = await operatorFetch('/request', requestKey);
+    $('operatorKey').value = '';
+    $('operatorKey').required = false;
+    await updateFromOperator(payload);
+    watchUntil = Date.now() + 10 * 60 * 1000 + 10000;
+    watchJob();
+  } catch (error) {
+    $('operatorStatus').textContent = error.message;
+    $('requestComments').disabled = false;
+  }
+}
+
 async function refreshShared() {
   const button = $('reloadShared');
   button.disabled = true;
   try {
+    if (location.hostname === 'campingmap.github.io' || location.hostname === '127.0.0.1') {
+      try {
+        const pending = await updateFromOperator();
+        if (pending) {
+          watchUntil = Date.now() + 10 * 60 * 1000 + 10000;
+          watchJob();
+        }
+        return;
+      } catch {
+        $('operatorStatus').textContent = '운영 PC 수집 서버에 연결할 수 없습니다.';
+      }
+    }
     const liveSource = 'https://raw.githubusercontent.com/campingmap/Xmas/main/comment-counter/shared-results.json';
     const baseSource = new URL('shared-results.json', location.href);
     const liveURL = new URL(liveSource);
@@ -236,6 +328,13 @@ if (!isExtension) {
   for (const id of ['localPanel', 'localFiles', 'localPrivacy']) $(id).hidden = true;
   $('tableHint').textContent = '전체 댓글과 포토댓글을 전환해 게시글별 건수를 확인할 수 있어요.';
   $('empty').textContent = '공유 집계를 불러오는 중입니다.';
+  try {
+    const cached = localStorage.getItem(SHARED_CACHE);
+    if (cached) applyShared(JSON.parse(cached));
+  } catch {};
   $('reloadShared').onclick = refreshShared;
+  $('openOperator').onclick = () => { $('operatorDialog').showModal(); };
+  $('closeOperator').onclick = () => $('operatorDialog').close();
+  $('requestForm').onsubmit = requestComments;
   refreshShared();
 }
