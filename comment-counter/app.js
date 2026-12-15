@@ -11,10 +11,13 @@ function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));}catch
 const eventBrands = new Map([
   ['5182', '아이앤유 키즈풀'], ['5181', '쎄마비'], ['5180', '캠핑본'], ['5179', '꾸버스'],
   ['5178', '알마센'], ['5176', '아민푸드'], ['5175', '배꼽한상 & 배꼽푸드'],
-  ['5174', '소스마녀'], ['5173', '조선미담'], ['5172', '올따옴']
+  ['5174', '소스마녀'], ['5173', '조선미담'], ['5172', '올따옴'],
+  ['5184', '스노우라인'], ['5185', '파빌라'], ['5187', '맥스부탄'], ['5188', '캠핑여지도']
 ]);
 function postLabel(post) {
-  return eventBrands.get(post.url.split('/').at(-1)) || post.title || post.url;
+  const id = post.url.split('/').at(-1);
+  const brand = eventBrands.get(id) || post.title || post.url;
+  return id === '5188' ? `${brand} (2배)` : brand;
 }
 
 function postCount(counts, post, unknown = '?') {
@@ -88,7 +91,7 @@ function render() {
     link.title = post.title || post.url;
     link.target = '_blank';
     link.rel = 'noopener';
-    const labels = {complete: '완료', partial: '일부 수집', error: '수집 실패'};
+    const labels = {complete: '완료', partial: '일부 수집', error: '수집 실패', pending:'수집 대기'};
     const total = sharedPeople ? post.total : post.comments.length;
     const photos = sharedPeople ? post.photo : post.comments.filter(comment => comment.photo).length;
     card.append(link, node('small', `전체 ${total}개 · 포토 ${photos}개 · ${labels[post.status]}`));
@@ -179,7 +182,7 @@ function applyShared(snapshot) {
     url: CampCore.normalizeLink(`https://cafe.naver.com/hocamp/${post.articleId}`),
     id: post.articleId,
     title: post.title,
-    status: 'complete',
+    status: post.checkedAt ? 'complete' : 'pending',
     note: '',
     collectedAt: post.checkedAt,
     total: post.total - excluded.reduce((sum, person) => sum + (person.counts[post.articleId]?.total || 0), 0),
@@ -230,11 +233,12 @@ async function operatorFetch(path, key, body) {
 
 function operatorStatus(payload) {
   const job = payload.job;
+  const total = job?.total ?? payload.snapshot.posts.length;
   const text = {
     queued:'요청 접수 · 운영 PC 응답 대기 중',
-    running:`수집 중 · 게시글 ${job?.checked ?? 0}/10개 확인`,
+    running:`수집 중 · 게시글 ${job?.checked ?? 0}/${total}개 확인`,
     done:`수집 완료 · 새 댓글 ${job?.added ?? 0}개 · 새 포토댓글 ${job?.addedPhotos ?? 0}개`,
-    partial:`일부 수집 · 게시글 ${job?.checked ?? 0}/10개 확인 · 새 댓글 ${job?.added ?? 0}개`,
+    partial:`일부 수집 · 게시글 ${job?.checked ?? 0}/${total}개 확인 · 새 댓글 ${job?.added ?? 0}개`,
     failed:'댓글을 확인할 수 없습니다. 운영 PC의 네이버 로그인 상태를 확인해 주세요.',
     timeout:'10분 이내에 수집을 끝내지 못했습니다. 운영 PC를 확인하고 다시 요청해 주세요.'
   };

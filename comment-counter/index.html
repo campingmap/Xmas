@@ -11,10 +11,10 @@
   <div class="table-wrap" tabindex="0" role="region" aria-label="조별 인증 실적 표">
     <table><thead><tr><th scope="col">조</th><th scope="col">배정 가족</th><th scope="col">인증 가족</th><th scope="col">가족 참여율</th><th scope="col">전체 댓글</th><th scope="col">포토댓글</th><th scope="col">평균 참가율</th></tr></thead><tbody id="groupRows"></tbody></table>
   </div>
-  <p class="hint">참가율은 가족 단위로 계산합니다. P1과 P2는 각각 두 가족입니다. 평균 참가율은 가족별로 인증한 이벤트 수를 모두 더한 뒤, 배정 가족 수와 전체 이벤트 수를 곱한 값으로 나눕니다. 같은 가족이 한 이벤트에 포토댓글을 여러 번 남겨도 인증은 1회입니다.</p>
+  <p class="hint">가족 참여율은 포토 인증을 한 번 이상 남긴 가족의 비율입니다. P1과 P2는 각각 두 가족으로 집계합니다. 평균 참가율은 조의 인증 점수를 받을 수 있는 최대 점수로 나눈 값입니다. 가족당 이벤트 인증은 1점이며, 캠핑여지도는 2점입니다.</p>
   <p id="groupUnmatched" class="hint"></p>
 </section>
-<div class="workspace"><section class="panel input-panel" id="localPanel"><div class="panel-title"><h2>집계할 게시글</h2><span>NAVER CAFE</span></div><label for="links">게시글 링크 <small>미클캠 이벤트 10개 · 한 줄에 하나씩</small></label><textarea id="links" rows="10" spellcheck="false" placeholder="https://cafe.naver.com/hocamp/5182">https://cafe.naver.com/hocamp/5182
+<div class="workspace"><section class="panel input-panel" id="localPanel"><div class="panel-title"><h2>집계할 게시글</h2><span>NAVER CAFE</span></div><label for="links">게시글 링크 <small>미클캠 이벤트 14개 · 한 줄에 하나씩</small></label><textarea id="links" rows="10" spellcheck="false" placeholder="https://cafe.naver.com/hocamp/5182">https://cafe.naver.com/hocamp/5182
 https://cafe.naver.com/hocamp/5181
 https://cafe.naver.com/hocamp/5180
 https://cafe.naver.com/hocamp/5179
@@ -23,7 +23,11 @@ https://cafe.naver.com/hocamp/5176
 https://cafe.naver.com/hocamp/5175
 https://cafe.naver.com/hocamp/5174
 https://cafe.naver.com/hocamp/5173
-https://cafe.naver.com/hocamp/5172</textarea><p class="hint">호의로운 캠핑단(hocamp) 게시글만 수집합니다.<br>같은 게시글은 한 번만 집계합니다.</p><button id="collect" class="primary" hidden>댓글 집계 시작</button><div id="webImport"><p class="hint">PC 크롬 확장 프로그램에서 저장한 JSON 파일을 열면 이 기기에서 결과를 볼 수 있어요.</p><button type="button" id="openImport" class="primary">집계 결과 불러오기</button></div><p id="progress" role="status" aria-live="polite"></p><details id="setup"><summary>처음 사용하시나요? 확장 프로그램 설치</summary><ol><li><a href="extension.zip" download>확장 프로그램 ZIP 다운로드</a> 후 압축을 풉니다.</li><li>크롬 주소창에 <code>chrome://extensions</code>를 입력하고 개발자 모드를 켭니다.</li><li>‘압축해제된 확장 프로그램을 로드합니다’에서 압축을 푼 폴더를 선택합니다.</li><li>확장 프로그램 아이콘을 누르면 집계 화면이 열립니다. 네이버에 로그인한 크롬에서 사용하세요.</li></ol><p>확장 프로그램에서 수집한 결과를 JSON으로 저장하고 이 사이트에서 불러올 수도 있습니다.</p></details></section>
+https://cafe.naver.com/hocamp/5172
+https://cafe.naver.com/hocamp/5184
+https://cafe.naver.com/hocamp/5185
+https://cafe.naver.com/hocamp/5187
+https://cafe.naver.com/hocamp/5188</textarea><p class="hint">호의로운 캠핑단(hocamp) 게시글만 수집합니다.<br>같은 게시글은 한 번만 집계합니다.</p><button id="collect" class="primary" hidden>댓글 집계 시작</button><div id="webImport"><p class="hint">PC 크롬 확장 프로그램에서 저장한 JSON 파일을 열면 이 기기에서 결과를 볼 수 있어요.</p><button type="button" id="openImport" class="primary">집계 결과 불러오기</button></div><p id="progress" role="status" aria-live="polite"></p><details id="setup"><summary>처음 사용하시나요? 확장 프로그램 설치</summary><ol><li><a href="extension.zip" download>확장 프로그램 ZIP 다운로드</a> 후 압축을 풉니다.</li><li>크롬 주소창에 <code>chrome://extensions</code>를 입력하고 개발자 모드를 켭니다.</li><li>‘압축해제된 확장 프로그램을 로드합니다’에서 압축을 푼 폴더를 선택합니다.</li><li>확장 프로그램 아이콘을 누르면 집계 화면이 열립니다. 네이버에 로그인한 크롬에서 사용하세요.</li></ol><p>확장 프로그램에서 수집한 결과를 JSON으로 저장하고 이 사이트에서 불러올 수도 있습니다.</p></details></section>
 <section class="results"><div class="stats"><article><span>전체 댓글</span><strong id="commentCount">0<small>개</small></strong></article><article><span>포토댓글</span><strong id="photoCount">0<small>개</small></strong></article><article><span>댓글 작성자</span><strong id="peopleCount">0<small>명</small></strong></article><article><span>수집 완료</span><strong id="postCount">0<small>개 글</small></strong></article></div><div class="panel"><div class="result-head"><div><h2>닉네임별 참여 현황</h2><p id="tableHint">닉네임을 누르면 댓글별 내역을 볼 수 있어요.</p></div><button id="csv">CSV 저장</button></div><div class="toolbar"><input id="search" aria-label="닉네임 검색" placeholder="닉네임 검색"><fieldset class="view-picker"><legend class="sr-only">집계 기준</legend><label><input type="radio" name="comment-view" value="all" checked><span>전체 댓글</span></label><label><input type="radio" name="comment-view" value="photo"><span>포토댓글</span></label></fieldset></div><div class="table-wrap" tabindex="0" role="region" aria-label="게시글별 댓글 수 표"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><p id="empty" class="empty"><span>▧</span><b>아직 집계한 댓글이 없어요</b>게시글 링크를 입력하고 집계를 시작해 보세요.</p><div class="file-actions" id="localFiles"><button id="save">JSON 저장</button><button type="button" id="importButton">JSON 불러오기</button><input id="import" type="file" accept="application/json,.json" hidden><button id="clear" class="quiet">결과 비우기</button></div></div><div id="posts" class="post-list"></div><p class="privacy" id="localPrivacy">수집 결과는 이 브라우저에 저장됩니다. 댓글 내용과 사진 원본은 저장하지 않습니다.<br>게시글별 건수는 선택한 집계 기준을 따릅니다. ?는 수집하지 못한 건수입니다.</p></section></div>
 <dialog id="operatorDialog" aria-labelledby="operatorTitle">
   <div class="result-head"><h2 id="operatorTitle">운영자 관리</h2><button type="button" id="closeOperator">닫기</button></div>
@@ -41,4 +45,4 @@ https://cafe.naver.com/hocamp/5172</textarea><p class="hint">호의로운 캠핑
   </details>
   <a href="operator-extension.zip" download>운영 PC용 확장 프로그램 받기</a>
 </dialog>
-<dialog id="detail"><div class="result-head"><h2 id="detailTitle"></h2><button id="close">닫기</button></div><div id="detailBody"></div></dialog></main><footer>HOCAMP <span>호의로운 캠핑단 · 댓글 집계</span></footer><script src="groups.js?v=2"></script><script src="core.js?v=2"></script><script src="collector.js?v=2"></script><script src="app.js?v=10"></script></body></html>
+<dialog id="detail"><div class="result-head"><h2 id="detailTitle"></h2><button id="close">닫기</button></div><div id="detailBody"></div></dialog></main><footer>HOCAMP <span>호의로운 캠핑단 · 댓글 집계</span></footer><script src="groups.js?v=3"></script><script src="core.js?v=2"></script><script src="collector.js?v=2"></script><script src="app.js?v=11"></script></body></html>
