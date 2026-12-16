@@ -2,8 +2,6 @@ name: 미클캠 댓글 갱신
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '13,43 * * * *'
   push:
     branches: [main]
     paths:
