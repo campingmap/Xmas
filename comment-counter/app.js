@@ -172,7 +172,7 @@ render();
 
 function renderPrintDelta(panel, result) {
   if (!panel) return;
-  if (!result || !Array.isArray(result.families)) {
+  if (result?.basis !== 'individual') {
     panel.hidden = true;
     return;
   }
@@ -181,16 +181,23 @@ function renderPrintDelta(panel, result) {
     timeZone:'Asia/Seoul', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
   }).format(new Date(result.capturedAt));
   panel.querySelector('.print-delta-summary').replaceChildren(
-    node('strong', `추가 경품권 ${format.format(result.tickets)}장`),
+    node('strong', `추가 인쇄 필요 ${format.format(result.tickets)}장`),
     ` · 새 댓글 ${format.format(result.comments)}개 · 새 포토댓글 ${format.format(result.photos)}개`
   );
   const printed = result.printedTickets ? ` · 추가 인쇄분 ${format.format(result.printedTickets)}장 반영` : '';
-  panel.querySelector('.hint').textContent = `${baseline} 수집분 기준${printed} · 인쇄본에 이미 반영한 인증은 빼고 가족당 이벤트 1장, 캠핑여지도는 2장으로 계산합니다.`;
-  panel.querySelector('tbody').replaceChildren(...result.families.map(({site,nickname,tickets}) => {
+  panel.querySelector('.hint').textContent = `${baseline} 수집분 기준${printed} · 참가자마다 이벤트별 1장, 캠핑여지도는 2장입니다. 추가 인쇄 수량은 사이트별로 이미 인쇄한 수량을 뺀 값입니다.`;
+  const unassigned = panel.querySelector('.print-delta-unassigned');
+  if (unassigned) {
+    unassigned.hidden = result.unassigned.length===0;
+    unassigned.textContent = `사이트 미배정 · ${result.unassigned.map(({nickname,tickets})=>`${nickname} ${format.format(tickets)}장`).join(' · ')}`;
+  }
+  panel.querySelector('tbody').replaceChildren(...result.families.map(({site,printed,tickets,people}) => {
     const row = node('tr');
     const siteCell = node('th', site);
     siteCell.scope = 'row';
-    row.append(siteCell, node('td', nickname), node('td', `${format.format(tickets)}장`));
+    const participants = node('td');
+    participants.append(...people.map(person=>node('div', `${person.nickname} ${format.format(person.tickets)}장`)));
+    row.append(siteCell, participants, node('td', `${format.format(printed)}장`), node('td', `${format.format(tickets)}장`));
     return row;
   }));
   panel.querySelector('details').hidden = result.families.length === 0;
