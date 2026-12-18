@@ -170,8 +170,7 @@ if (isExtension) {
 }
 render();
 
-function renderPrintDelta(result) {
-  const panel = $('printDeltaReport');
+function renderPrintDelta(panel, result) {
   if (!panel) return;
   if (!result || !Array.isArray(result.families)) {
     panel.hidden = true;
@@ -181,19 +180,20 @@ function renderPrintDelta(result) {
   const baseline = new Intl.DateTimeFormat('ko-KR', {
     timeZone:'Asia/Seoul', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
   }).format(new Date(result.capturedAt));
-  $('printDeltaSummary').replaceChildren(
+  panel.querySelector('.print-delta-summary').replaceChildren(
     node('strong', `추가 경품권 ${format.format(result.tickets)}장`),
     ` · 새 댓글 ${format.format(result.comments)}개 · 새 포토댓글 ${format.format(result.photos)}개`
   );
-  $('printDeltaBasis').textContent = `${baseline} 수집분 기준 · 인쇄본에 이미 반영한 인증은 빼고 가족당 이벤트 1장, 캠핑여지도는 2장으로 계산합니다.`;
-  $('printDeltaRows').replaceChildren(...result.families.map(({site,nickname,tickets}) => {
+  const printed = result.printedTickets ? ` · 추가 인쇄분 ${format.format(result.printedTickets)}장 반영` : '';
+  panel.querySelector('.hint').textContent = `${baseline} 수집분 기준${printed} · 인쇄본에 이미 반영한 인증은 빼고 가족당 이벤트 1장, 캠핑여지도는 2장으로 계산합니다.`;
+  panel.querySelector('tbody').replaceChildren(...result.families.map(({site,nickname,tickets}) => {
     const row = node('tr');
     const siteCell = node('th', site);
     siteCell.scope = 'row';
     row.append(siteCell, node('td', nickname), node('td', `${format.format(tickets)}장`));
     return row;
   }));
-  $('printDeltaDetails').hidden = result.families.length === 0;
+  panel.querySelector('details').hidden = result.families.length === 0;
   panel.hidden = false;
 }
 
@@ -229,7 +229,8 @@ function applyShared(snapshot) {
   }).sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname, 'ko'));
   data = {version: 1, posts};
   latestShared = snapshot;
-  renderPrintDelta(snapshot.printDelta);
+  renderPrintDelta($('supplementalPrintReport'), snapshot.supplementalPrintDelta);
+  renderPrintDelta($('printDeltaReport'), snapshot.printDelta);
   if (snapshot.groups) dispatchEvent(new CustomEvent('hocamp:group-results',{detail:snapshot.groups}));
   try {localStorage.setItem(SHARED_CACHE, JSON.stringify(snapshot));} catch {}
   render();

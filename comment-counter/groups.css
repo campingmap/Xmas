@@ -5,5 +5,5 @@
 .group-report td:last-child{font-weight:700;color:#23573f}
 .group-report .hint{margin:12px 0 0}
 .group-report .hint:empty{display:none}
-#printDeltaSummary{margin:8px 0 0}
-#printDeltaDetails{margin-top:14px;padding-top:12px}
+.print-delta-summary{margin:8px 0 0}
+.print-delta-report details{margin-top:14px;padding-top:12px}
