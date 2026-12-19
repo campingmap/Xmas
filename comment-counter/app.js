@@ -186,6 +186,14 @@ function renderPrintDelta(panel, result) {
   );
   const printed = result.printedTickets ? ` · 추가 인쇄분 ${format.format(result.printedTickets)}장 반영` : '';
   panel.querySelector('.hint').textContent = `${baseline} 수집분 기준${printed} · 참가자마다 이벤트별 1장, 캠핑여지도는 2장입니다. 추가 인쇄 수량은 사이트별로 이미 인쇄한 수량을 뺀 값입니다.`;
+  const batchHistory = panel.querySelector('.print-delta-batches');
+  if (batchHistory) {
+    const batches = result.batches ?? [];
+    const lastBatch = batches.at(-1);
+    panel.querySelector('h2').textContent = lastBatch ? `${lastBatch.number}차 PDF 이후` : '추가 인쇄본 이후';
+    batchHistory.hidden = !batches.length;
+    batchHistory.textContent = `PDF 기록 · ${batches.map(({number,tickets})=>`${number}차 ${format.format(tickets)}장`).join(' · ')}`;
+  }
   const unassigned = panel.querySelector('.print-delta-unassigned');
   if (unassigned) {
     unassigned.hidden = result.unassigned.length===0;
@@ -236,7 +244,7 @@ function applyShared(snapshot) {
   }).sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname, 'ko'));
   data = {version: 1, posts};
   latestShared = snapshot;
-  renderPrintDelta($('supplementalPrintReport'), snapshot.supplementalPrintDelta);
+  renderPrintDelta($('supplementalPrintReport'), snapshot.pdfPrintDelta ?? snapshot.supplementalPrintDelta);
   renderPrintDelta($('printDeltaReport'), snapshot.printDelta);
   if (snapshot.groups) dispatchEvent(new CustomEvent('hocamp:group-results',{detail:snapshot.groups}));
   try {localStorage.setItem(SHARED_CACHE, JSON.stringify(snapshot));} catch {}
